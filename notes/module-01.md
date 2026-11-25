@@ -60,3 +60,45 @@
 - `which python` does not exist. I use `uv run python -c "import sys; print(sys.executable)"`.
 - `uv init` fails if `pyproject.toml` already exists, which is fine.
 - Python code goes in a `.py` file, not in the terminal.
+## Lesson 3 - Dockerizing the pipeline
+
+**What I learned**
+- My script `pipeline.py` does the work. The `Dockerfile` is a recipe that explains how to package it.
+- A Dockerfile has up to 5 instructions. Only `FROM` is mandatory:
+  - `FROM`: the image I start from (for example Python)
+  - `RUN`: install what I need (pandas)
+  - `WORKDIR`: the working folder inside the image
+  - `COPY`: put my files inside the image
+  - `ENTRYPOINT`: the command that runs at start (`python pipeline.py`)
+
+**The steps**
+1. `docker build -t test:pandas .` builds an image from the Dockerfile (the dot means "this folder").
+2. `docker run -it --rm test:pandas 10` starts a container from the image and runs my script.
+3. What I type after the image name (`10`) is added to the end of the command.
+
+**Good to know**
+- The image is stored by Docker. The Dockerfile stays in my project.
+- ENTRYPOINT runs one command. For several scripts, I use a main script, a `run.sh`, or several containers.
+- The container is disposable: a file created inside it is lost when it stops.
+
+**Why Docker?**
+- My pipeline runs the same way everywhere.
+- Nothing to install on another machine except Docker.
+- It is how pipelines run in companies.
+
+**To share my project**
+- I put the `Dockerfile`, `pipeline.py` and dependency files on GitHub.
+- The other person runs `docker build` then `docker run`.
+
+**On Windows**
+- The file must be named exactly `Dockerfile` (no `.txt`).
+- Save the file before building, or Docker finds it empty.
+## Dockerfile with uv
+
+- Same idea as the pip version, but dependencies come from `pyproject.toml` and `uv.lock`, so I get the exact versions I use locally.
+- `COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/` copies the uv program into my image.
+- I copy the dependency files first, then run `uv sync --locked`, then copy `pipeline.py`. Docker caches each layer, so changing only my script is fast.
+- `--locked` makes the build fail if `uv.lock` is out of date.
+- ENTRYPOINT is `uv run python pipeline.py`. Arguments from `docker run` are added at the end.
+- Build with `docker build -f Dockerfile.uv -t test:uv .` and run with `docker run -it --rm test:uv 10`.
+- `latest` is not pinned, so the build is not fully reproducible.
